@@ -2,6 +2,7 @@ import sys
 import os
 import itertools
 import pickle
+import multiprocessing
 from pathlib import Path
 from pprint import pprint
 import gc
@@ -360,6 +361,18 @@ def plot_subject(ct_img, output_path, df=None, roi_data=None, smoothing=20,
 
 
 def generate_preview(ct_in, file_out, roi_data, smoothing, task_name):
+    # Render in a spawned child process: VTK never releases its OpenGL context, so
+    # every preview rendered in the calling process left a Mesa context with its
+    # threads and buffers behind, and a long-running worker grew until OOM.
+    process = multiprocessing.get_context("spawn").Process(
+        target=_render_preview, args=(ct_in, file_out, roi_data, smoothing, task_name))
+    process.start()
+    process.join()
+    if process.exitcode != 0:
+        raise RuntimeError(f"Preview rendering failed with exit code {process.exitcode}")
+
+
+def _render_preview(ct_in, file_out, roi_data, smoothing, task_name):
     from xvfbwrapper import Xvfb
     # do not set random seed, otherwise can not call xvfb in parallel, because all generate same tmp dir (numpy random seed is ok)
     with Xvfb() as xvfb:

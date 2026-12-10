@@ -33,6 +33,13 @@ Modifications:
       axcodes and only the slice thickness is resampled, preserving the
       original in-plane spacing.
 
+    - totalsegmentator/preview.py
+
+      generate_preview renders the preview in a child process from the spawn
+      context instead of in the calling process. VTK never released its
+      OpenGL context, so each preview left a Mesa context with its threads and
+      buffers in the Celery worker, which grew until it was OOM-killed.
+
 TotalSegmentator is licensed under the Apache License, Version 2.0.
 
 A copy of the Apache License 2.0 should be included with this project.
